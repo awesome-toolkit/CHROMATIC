@@ -1,0 +1,584 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chromatic — Palette Generator</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #101014;
+    color: #f5f5f5;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    padding: 40px 7%;
+}
+
+header {
+    margin-bottom: 45px;
+}
+
+header h1 {
+    font-size: 32px;
+    letter-spacing: -1px;
+}
+
+header p {
+    color: #888;
+    margin-top: 8px;
+}
+
+.container {
+    max-width: 950px;
+    margin: auto;
+}
+
+.section {
+    background: #19191f;
+    padding: 25px;
+    border: 1px solid #303039;
+    border-radius: 14px;
+    margin-bottom: 25px;
+}
+
+h2 {
+    font-size: 19px;
+    margin-bottom: 20px;
+}
+
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+input[type="color"] {
+    width: 65px;
+    height: 48px;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+input[type="text"] {
+    background: #101014;
+    color: white;
+    border: 1px solid #383842;
+    padding: 14px;
+    border-radius: 8px;
+    width: 150px;
+    font-size: 15px;
+}
+
+button {
+    padding: 14px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #f5f5f5;
+    color: #111;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    opacity: 0.8;
+    transform: translateY(-2px);
+}
+
+.palette {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+.color-card {
+    overflow: hidden;
+    border: 1px solid #333;
+    border-radius: 12px;
+}
+
+.swatch {
+    height: 160px;
+}
+
+.color-info {
+    padding: 15px;
+    background: #202027;
+}
+
+.color-info h3 {
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+.color-info p {
+    color: #aaa;
+    font-size: 12px;
+    margin: 6px 0;
+    font-family: monospace;
+}
+
+.copy-btn {
+    margin-top: 12px;
+    padding: 9px 12px;
+    width: 100%;
+    font-size: 12px;
+}
+
+.save-btn {
+    margin-top: 20px;
+    width: 100%;
+    background: #b9a0ff;
+}
+
+.saved-item {
+    background: #202027;
+    padding: 15px;
+    border-radius: 10px;
+    margin-top: 12px;
+    border: 1px solid #333;
+}
+
+.saved-colors {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 12px;
+}
+
+.saved-colors div {
+    height: 38px;
+    flex: 1;
+    border-radius: 5px;
+}
+
+.saved-item p {
+    font-size: 13px;
+    color: #aaa;
+}
+
+.saved-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.saved-actions button {
+    padding: 9px 12px;
+    font-size: 12px;
+}
+
+.delete-btn {
+    background: #3c2429;
+    color: #ff929e;
+}
+
+.empty {
+    color: #777;
+    font-size: 14px;
+}
+
+footer {
+    text-align: center;
+    color: #666;
+    margin-top: 40px;
+    font-size: 12px;
+}
+
+@media(max-width: 650px) {
+    body {
+        padding: 25px 5%;
+    }
+
+    .palette {
+        grid-template-columns: 1fr;
+    }
+
+    .swatch {
+        height: 120px;
+    }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <h1>CHROMATIC.</h1>
+    <p>Mathematical colour harmony generator.</p>
+</header>
+
+<section class="section">
+    <h2>01 / Choose your base colour</h2>
+
+    <div class="controls">
+        <input type="color" id="picker" value="#142B52">
+
+        <input type="text" id="hexInput"
+            value="#142B52" maxlength="7"
+            placeholder="#142B52">
+
+        <button onclick="generatePalette()">
+            Generate palette →
+        </button>
+    </div>
+</section>
+
+<section class="section">
+    <h2>02 / Your colour palette</h2>
+
+    <div class="palette" id="palette"></div>
+
+    <button class="save-btn" onclick="savePalette()">
+        + Save this palette
+    </button>
+</section>
+
+<section class="section">
+    <h2>03 / Saved palettes</h2>
+    <div id="savedPalettes"></div>
+</section>
+
+<footer>
+    CHROMATIC — Explore colour relationships.
+</footer>
+
+</div>
+
+<script>
+
+// RGB TO HSL
+function rgbToHsl(r, g, b) {
+    r /= 255;
+    g /= 255;
+    b /= 255;
+
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const delta = max - min;
+
+    let h = 0;
+    let s = 0;
+    let l = (max + min) / 2;
+
+    if (delta !== 0) {
+        s = delta / (1 - Math.abs(2 * l - 1));
+
+        if (max === r) {
+            h = 60 * (((g - b) / delta) % 6);
+        } else if (max === g) {
+            h = 60 * ((b - r) / delta + 2);
+        } else {
+            h = 60 * ((r - g) / delta + 4);
+        }
+    }
+
+    if (h < 0) h += 360;
+
+    return {
+        h,
+        s: s * 100,
+        l: l * 100
+    };
+}
+
+// HSL TO RGB
+function hslToRgb(h, s, l) {
+    s /= 100;
+    l /= 100;
+
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    const m = l - c / 2;
+
+    let r, g, b;
+
+    if (h < 60) [r, g, b] = [c, x, 0];
+    else if (h < 120) [r, g, b] = [x, c, 0];
+    else if (h < 180) [r, g, b] = [0, c, x];
+    else if (h < 240) [r, g, b] = [0, x, c];
+    else if (h < 300) [r, g, b] = [x, 0, c];
+    else [r, g, b] = [c, 0, x];
+
+    return {
+        r: Math.round((r + m) * 255),
+        g: Math.round((g + m) * 255),
+        b: Math.round((b + m) * 255)
+    };
+}
+
+// RGB TO HEX
+function rgbToHex(r, g, b) {
+    return "#" + [r, g, b]
+        .map(v => v.toString(16).padStart(2, "0"))
+        .join("")
+        .toUpperCase();
+}
+
+// HEX TO RGB
+function hexToRgb(hex) {
+    hex = hex.replace("#", "");
+
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
+        return null;
+    }
+
+    return {
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16)
+    };
+}
+
+// CURRENT PALETTE
+let currentPalette = [];
+
+// GENERATE PALETTE
+function generatePalette() {
+    const hex = document.getElementById("hexInput")
+        .value.trim();
+
+    const rgb = hexToRgb(hex);
+
+    if (!rgb) {
+        alert("Enter a valid HEX colour, e.g. #142B52");
+        return;
+    }
+
+    const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+
+    // COLOUR 1: ORIGINAL
+    const c1 = {
+        h: hsl.h,
+        s: hsl.s,
+        l: hsl.l
+    };
+
+    // COLOUR 2: ANALOGOUS (+30 DEGREES)
+    const c2 = {
+        h: (hsl.h + 30) % 360,
+        s: hsl.s,
+        l: hsl.l
+    };
+
+    // COLOUR 3: OPPOSITE OF THE AVERAGE HUE
+    const averageHue = (c1.h + c2.h) / 2;
+
+    const c3 = {
+        h: (averageHue + 180) % 360,
+        s: 90,
+        l: 60
+    };
+
+    const colors = [c1, c2, c3];
+
+    const names = [
+        "01 — Base colour",
+        "02 — Harmony colour",
+        "03 — Highlight colour"
+    ];
+
+    currentPalette = colors.map((color, index) => {
+        const rgb = hslToRgb(color.h, color.s, color.l);
+
+        return {
+            name: names[index],
+            hex: rgbToHex(rgb.r, rgb.g, rgb.b),
+            rgb: `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`,
+            hsl: `hsl(${Math.round(color.h)}, ${Math.round(color.s)}%, ${Math.round(color.l)}%)`
+        };
+    });
+
+    displayPalette();
+
+    document.getElementById("picker").value =
+        currentPalette[0].hex;
+}
+
+// DISPLAY PALETTE
+function displayPalette() {
+    const container = document.getElementById("palette");
+
+    container.innerHTML = "";
+
+    currentPalette.forEach((color, index) => {
+        const card = document.createElement("div");
+        card.className = "color-card";
+
+        const swatch = document.createElement("div");
+        swatch.className = "swatch";
+        swatch.style.background = color.hex;
+
+        const info = document.createElement("div");
+        info.className = "color-info";
+
+        const title = document.createElement("h3");
+        title.textContent = color.name;
+
+        info.appendChild(title);
+
+        [color.hex, color.rgb, color.hsl].forEach(value => {
+            const p = document.createElement("p");
+            p.textContent = value;
+            info.appendChild(p);
+        });
+
+        const copy = document.createElement("button");
+        copy.className = "copy-btn";
+        copy.textContent = "Copy HEX";
+
+        copy.onclick = () => {
+            navigator.clipboard.writeText(color.hex);
+            copy.textContent = "Copied!";
+            setTimeout(() => copy.textContent = "Copy HEX", 1200);
+        };
+
+        info.appendChild(copy);
+
+        card.appendChild(swatch);
+        card.appendChild(info);
+        container.appendChild(card);
+    });
+}
+
+// SAVE TO LOCAL STORAGE
+function savePalette() {
+    if (!currentPalette.length) return;
+
+    const saved = JSON.parse(
+        localStorage.getItem("chromaticPalettes") || "[]"
+    );
+
+    saved.push({
+        id: Date.now(),
+        date: new Date().toLocaleString(),
+        colors: currentPalette
+    });
+
+    localStorage.setItem(
+        "chromaticPalettes",
+        JSON.stringify(saved)
+    );
+
+    displaySavedPalettes();
+}
+
+// DISPLAY SAVED PALETTES
+function displaySavedPalettes() {
+    const container = document.getElementById("savedPalettes");
+
+    const saved = JSON.parse(
+        localStorage.getItem("chromaticPalettes") || "[]"
+    );
+
+    container.innerHTML = "";
+
+    if (saved.length === 0) {
+        container.innerHTML =
+            '<p class="empty">No palettes saved yet.</p>';
+        return;
+    }
+
+    saved.forEach(palette => {
+        const item = document.createElement("div");
+        item.className = "saved-item";
+
+        const swatches = document.createElement("div");
+        swatches.className = "saved-colors";
+
+        palette.colors.forEach(color => {
+            const swatch = document.createElement("div");
+            swatch.style.background = color.hex;
+            swatch.title = color.hex;
+            swatches.appendChild(swatch);
+        });
+
+        const date = document.createElement("p");
+        date.textContent = "Saved: " + palette.date;
+
+        const actions = document.createElement("div");
+        actions.className = "saved-actions";
+
+        const load = document.createElement("button");
+        load.textContent = "Load palette";
+
+        load.onclick = () => {
+            currentPalette = palette.colors;
+            displayPalette();
+
+            document.getElementById("picker").value =
+                palette.colors[0].hex;
+
+            document.getElementById("hexInput").value =
+                palette.colors[0].hex;
+
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        };
+
+        const remove = document.createElement("button");
+        remove.className = "delete-btn";
+        remove.textContent = "Delete";
+
+        remove.onclick = () => {
+            deletePalette(palette.id);
+        };
+
+        actions.appendChild(load);
+        actions.appendChild(remove);
+
+        item.appendChild(swatches);
+        item.appendChild(date);
+        item.appendChild(actions);
+
+        container.appendChild(item);
+    });
+}
+
+// DELETE SAVED PALETTE
+function deletePalette(id) {
+    const saved = JSON.parse(
+        localStorage.getItem("chromaticPalettes") || "[]"
+    );
+
+    const updated = saved.filter(p => p.id !== id);
+
+    localStorage.setItem(
+        "chromaticPalettes",
+        JSON.stringify(updated)
+    );
+
+    displaySavedPalettes();
+}
+
+// INPUT SYNCHRONISATION
+document.getElementById("picker").addEventListener(
+    "input", function() {
+        document.getElementById("hexInput").value =
+            this.value.toUpperCase();
+
+        generatePalette();
+    }
+);
+
+document.getElementById("hexInput").addEventListener(
+    "keydown", function(e) {
+        if (e.key === "Enter") generatePalette();
+    }
+);
+
+// INITIALISE
+generatePalette();
+displaySavedPalettes();
+
+</script>
+</body>
+</html>
